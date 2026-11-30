@@ -48,12 +48,9 @@ class Settings(BaseSettings):
             return [x.strip() for x in raw.split(",") if x.strip()]
         return []
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=True,
-        extra="ignore",
-    )
+    SECRET_KEY: str = Field(..., description="Secret key for JWT (must be set in environment)")
+    ALGORITHM: str = Field(default="HS256", description="JWT algorithm")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=30, description="Access token expiry minutes")
 
 
 settings = Settings()
