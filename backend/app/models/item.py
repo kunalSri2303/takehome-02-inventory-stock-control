@@ -31,20 +31,16 @@ class Item(Base, TimestampMixin):
     stock_movements = relationship(
         "StockMovement",
         back_populates="item",
-        cascade="all, delete-orphan",
     )
     audit_logs = relationship(
         "ItemAuditLog",
         back_populates="item",
-        cascade="all, delete-orphan",
     )
     notes = relationship(
         "ItemNote",
         back_populates="item",
-        cascade="all, delete-orphan",
     )
     alert_dismissals = relationship(
         "AlertDismissal",
         back_populates="item",
-        cascade="all, delete-orphan",
     )

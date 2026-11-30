@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.routers import health_router
+from app.routers import health_router, auth_router, category_router, location_router, item_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
