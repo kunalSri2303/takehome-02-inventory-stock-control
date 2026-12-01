@@ -14,21 +14,25 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - Create health-check endpoint and landing page
 - Configure CORS and environment variables
 
-### Phase 2 — Auth & Core CRUD APIs (planned, not yet built)
-- JWT authentication
-- User, item, location, category CRUD endpoints
-- Role-based access control
+### Phase 2 — Auth & Core CRUD APIs (completed)
+- JWT authentication (`python-jose`), Passlib `bcrypt` hashing, `OAuth2PasswordRequestForm`
+- User, staff assignment, item, location, and category CRUD endpoints
+- Role-based access control and server-side search/filter/sort/pagination
 
-### Phase 3 — Stock Movements & Business Logic (planned, not yet built)
-- Stock receipt, issue, transfer, adjustment endpoints
-- Ledger-based on-hand computation
-- Location assignment enforcement
+### Phase 3 — Item History & Notes (completed)
+- Immutable `ItemAuditLog` tracking on item creation, field updates, archive, and restore
+- Immutable `ItemNote` timeline entries
 
-### Phase 4 — Dashboard, CSV, Alerts & Polish (planned, not yet built)
-- Dashboard with aggregation queries
+### Phase 4 — Stock Ledger & Movement Engine (completed)
+- Stock receipt, issue, transfer, and adjustment endpoints with `adjustment_direction`
+- Ledger-based on-hand computation (`services/stock.py`)
+- Deterministic row locking, idempotency key deduplication/conflict detection, and location assignment enforcement
+- Frontend views for Auth, Items, Stock Ledger, Locations & Staff, and System Status
+
+### Phase 5 — Dashboard, CSV & Alerts (planned, not yet built)
+- Dashboard with aggregation queries and 8-week charts
 - CSV import/export
 - Low-stock alerts with dismissal logic
-- Item timeline (audit logs + notes)
 
 ## What order I built in, and why
 

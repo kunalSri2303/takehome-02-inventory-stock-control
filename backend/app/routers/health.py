@@ -18,24 +18,25 @@ router = APIRouter(tags=["Health"])
     description="Returns the operational status of the backend API and database connection.",
 )
 def health_check(db: Session = Depends(get_db)):
-    db_status = "connected"
-    detail = None
-    status_code = status.HTTP_200_OK
-
     try:
-        # Check database connectivity
         db.execute(text("SELECT 1"))
+        payload = {
+            "status": "ok",
+            "version": settings.VERSION,
+            "database": "connected",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "detail": None,
+        }
+        return JSONResponse(status_code=status.HTTP_200_OK, content=payload)
     except Exception as exc:
-        db_status = "disconnected"
-        detail = str(exc)
-        status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-
-    payload = {
-        "status": "ok" if db_status == "connected" else "degraded",
-        "version": settings.VERSION,
-        "database": db_status,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "detail": detail,
-    }
-
-    return JSONResponse(status_code=status_code, content=payload)
+        payload = {
+            "status": "degraded",
+            "version": settings.VERSION,
+            "database": "disconnected",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "detail": str(exc),
+        }
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload,
+        )

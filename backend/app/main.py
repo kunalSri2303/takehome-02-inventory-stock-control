@@ -2,7 +2,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.routers import health_router, auth_router, category_router, location_router, item_router
+from app.routers import (
+    admin_router,
+    auth_router,
+    category_router,
+    health_router,
+    item_router,
+    location_router,
+    stock_router,
+)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -23,9 +31,15 @@ app.add_middleware(
 )
 
 # Include routers
-# Direct /health as well as versioned /api/v1/health
+# Direct /health as well as versioned /api/v1/* endpoints
 app.include_router(health_router)
 app.include_router(health_router, prefix=settings.API_V1_STR)
+app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(admin_router, prefix=settings.API_V1_STR)
+app.include_router(category_router, prefix=settings.API_V1_STR)
+app.include_router(location_router, prefix=settings.API_V1_STR)
+app.include_router(item_router, prefix=settings.API_V1_STR)
+app.include_router(stock_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/", tags=["Root"])

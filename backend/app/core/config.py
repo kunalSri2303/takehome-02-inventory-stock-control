@@ -1,14 +1,21 @@
 import json
+from pathlib import Path
 from typing import List, Union
-from pydantic import Field, field_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
     PROJECT_NAME: str = "BUSY Inventory & Stock Control"
     VERSION: str = "0.1.0"
     API_V1_STR: str = "/api/v1"
-    
+
     DATABASE_URL_RAW: str = Field(
         default="postgresql://postgres:postgres@localhost:5434/inventory_db",
         validation_alias="DATABASE_URL",
@@ -23,7 +30,7 @@ class Settings(BaseSettings):
         elif url.startswith("postgresql://") and not url.startswith("postgresql+"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
         return url
-    
+
     CORS_ORIGINS_RAW: Union[str, List[str]] = Field(
         default=[
             "http://localhost:5173",

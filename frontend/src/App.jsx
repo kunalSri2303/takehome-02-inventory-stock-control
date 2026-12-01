@@ -1,148 +1,164 @@
-import { useState, useEffect } from 'react'
-import { Package, Database, Server, CheckCircle, XCircle, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Package, LogOut, Loader2, Boxes, ArrowRightLeft, MapPin, Activity } from 'lucide-react'
+import { api, getStoredToken, setStoredToken } from './api'
+import LoginView from './components/LoginView'
+import ItemsView from './components/ItemsView'
+import StockView from './components/StockView'
+import LocationsStaffView from './components/LocationsStaffView'
+import SystemStatusView from './components/SystemStatusView'
 
-const API_BASE = 'http://localhost:8080'
+const VALID_TABS = new Set(['items', 'stock', 'locations', 'status'])
 
-function StatusBadge({ status }) {
-  if (status === 'loading') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
-        <Loader2 className="h-3 w-3 animate-spin" />
-        Checking…
-      </span>
-    )
-  }
-  if (status === 'ok') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
-        <CheckCircle className="h-3 w-3" />
-        Connected
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
-      <XCircle className="h-3 w-3" />
-      Unreachable
-    </span>
-  )
+function getTabFromHash() {
+  const hash = window.location.hash.replace(/^#\/?/, '')
+  return VALID_TABS.has(hash) ? hash : 'items'
 }
 
-function App() {
+export default function App() {
   const [health, setHealth] = useState(null)
-  const [status, setStatus] = useState('loading')
+  const [healthStatus, setHealthStatus] = useState('loading')
+  const [currentUser, setCurrentUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState(getTabFromHash)
 
-  useEffect(() => {
-    fetch(`${API_BASE}/health`)
-      .then((res) => res.json())
-      .then((data) => {
-        setHealth(data)
-        setStatus(data.status === 'ok' ? 'ok' : 'error')
-      })
-      .catch(() => setStatus('error'))
+  const checkHealth = useCallback(async () => {
+    setHealthStatus('loading')
+    try {
+      const data = await api.getHealth()
+      setHealth(data)
+      setHealthStatus(data.status === 'ok' ? 'ok' : 'error')
+    } catch {
+      setHealth(null)
+      setHealthStatus('error')
+    }
   }, [])
 
+  useEffect(() => {
+    checkHealth()
+  }, [checkHealth])
+
+  useEffect(() => {
+    const token = getStoredToken()
+    if (!token) {
+      setAuthLoading(false)
+      return
+    }
+    api
+      .getMe()
+      .then((user) => setCurrentUser(user))
+      .catch(() => {
+        setStoredToken(null)
+        setCurrentUser(null)
+      })
+      .finally(() => setAuthLoading(false))
+  }, [])
+
+  useEffect(() => {
+    const onHashChange = () => setActiveTab(getTabFromHash())
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  const selectTab = (tab) => {
+    setActiveTab(tab)
+    window.location.hash = `#/${tab}`
+  }
+
+  const handleLogout = () => {
+    setStoredToken(null)
+    setCurrentUser(null)
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+      </div>
+    )
+  }
+
+  if (!currentUser) {
+    return (
+      <LoginView
+        health={health}
+        healthStatus={healthStatus}
+        onLoginSuccess={(user) => setCurrentUser(user)}
+      />
+    )
+  }
+
+  const navItems = [
+    { id: 'items', label: 'Items', icon: Boxes },
+    { id: 'stock', label: 'Stock Ledger', icon: ArrowRightLeft },
+    { id: 'locations', label: 'Locations & Staff', icon: MapPin },
+    { id: 'status', label: 'System Status', icon: Activity },
+  ]
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
+    <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b border-gray-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center gap-3">
-          <Package className="h-8 w-8 text-indigo-600" />
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">
-              BUSY Inventory &amp; Stock Control
-            </h1>
-            <p className="text-sm text-gray-500">Phase 1 — Project Foundation</p>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Package className="h-7 w-7 text-indigo-600" />
+            <div>
+              <h1 className="text-lg font-bold text-gray-900">BUSY Inventory &amp; Stock Control</h1>
+              <p className="text-xs text-gray-500">Inventory Catalog &amp; Append-Only Stock Ledger</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="text-sm font-medium text-gray-900">{currentUser.full_name}</p>
+              <p className="text-xs text-gray-500 uppercase">{currentUser.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-300 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
           </div>
         </div>
+
+        <nav className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 overflow-x-auto">
+          {navItems.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => selectTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  isActive
+                    ? 'border-indigo-600 text-indigo-600'
+                    : 'border-transparent text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
       </header>
 
-      {/* Main content */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        {/* System status card */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">System Status</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* Frontend */}
-            <div className="flex items-center gap-3 rounded-md border border-gray-100 bg-gray-50 p-4">
-              <Package className="h-6 w-6 text-indigo-500" />
-              <div>
-                <p className="text-sm font-medium text-gray-700">Frontend</p>
-                <StatusBadge status="ok" />
-              </div>
-            </div>
-            {/* Backend API */}
-            <div className="flex items-center gap-3 rounded-md border border-gray-100 bg-gray-50 p-4">
-              <Server className="h-6 w-6 text-indigo-500" />
-              <div>
-                <p className="text-sm font-medium text-gray-700">Backend API</p>
-                <StatusBadge status={status} />
-              </div>
-            </div>
-            {/* Database */}
-            <div className="flex items-center gap-3 rounded-md border border-gray-100 bg-gray-50 p-4">
-              <Database className="h-6 w-6 text-indigo-500" />
-              <div>
-                <p className="text-sm font-medium text-gray-700">Database</p>
-                <StatusBadge
-                  status={
-                    status === 'loading'
-                      ? 'loading'
-                      : health?.database === 'connected'
-                        ? 'ok'
-                        : 'error'
-                  }
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Health response detail */}
-        {health && (
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">
-              Health Check Response
-            </h2>
-            <pre className="bg-gray-900 text-green-400 rounded-md p-4 text-sm overflow-x-auto">
-              {JSON.stringify(health, null, 2)}
-            </pre>
-          </div>
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeTab === 'items' && <ItemsView currentUser={currentUser} />}
+        {activeTab === 'stock' && <StockView currentUser={currentUser} />}
+        {activeTab === 'locations' && <LocationsStaffView currentUser={currentUser} />}
+        {activeTab === 'status' && (
+          <SystemStatusView health={health} status={healthStatus} onRefresh={checkHealth} />
         )}
-
-        {/* Phase overview */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-3">
-            Phase 1 Checklist
-          </h2>
-          <ul className="space-y-2 text-sm text-gray-700">
-            {[
-              'React + Vite frontend with Tailwind CSS',
-              'FastAPI backend with modular folder structure',
-              'PostgreSQL database with SQLAlchemy ORM',
-              'Alembic migrations for all initial tables',
-              'Health-check endpoint with database connectivity test',
-              'CORS configured for local development',
-              'Environment variables — no hardcoded secrets',
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <CheckCircle className="h-4 w-4 mt-0.5 text-green-500 shrink-0" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-gray-200 mt-12">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-center text-xs text-gray-400">
-          BUSY Infotech — Take-home Assignment
-          {health?.version && ` · v${health.version}`}
+      <footer className="border-t border-gray-200 bg-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 text-center text-xs text-gray-400">
+          BUSY Inventory &amp; Stock Control{health?.version ? ` · v${health.version}` : ''}
         </div>
       </footer>
     </div>
   )
 }
-
-export default App

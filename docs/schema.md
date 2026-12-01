@@ -68,14 +68,25 @@ Check constraint: `reorder_level >= 0`
 | item_id | Integer | FK → items.id (RESTRICT), Not Null, Indexed |
 | movement_type | Enum('receipt','issue','transfer','adjustment') | Not Null, Indexed |
 | quantity | Numeric(12,2) | Not Null, CHECK > 0 |
+| adjustment_direction | Enum('increase','decrease') | Nullable (required iff adjustment) |
 | location_id | Integer | FK → locations.id (RESTRICT), Nullable, Indexed |
 | source_location_id | Integer | FK → locations.id (RESTRICT), Nullable, Indexed |
 | destination_location_id | Integer | FK → locations.id (RESTRICT), Nullable, Indexed |
-| reason | Text | Nullable |
+| reason | Text | Nullable (required when adjustment) |
 | user_id | Integer | FK → users.id (RESTRICT), Not Null, Indexed |
+| idempotency_key | String(255) | Unique (nullable) |
+| request_hash | String(64) | Nullable |
 | created_at | DateTime(tz) | Not Null, Indexed |
 
-Check constraint: `quantity > 0`
+Check constraints:
+- `chk_positive_movement_quantity`: `quantity > 0`
+- `chk_adjustment_dir_required`: `movement_type <> 'adjustment' OR adjustment_direction IS NOT NULL`
+- `chk_adjustment_dir_null_for_others`: `movement_type = 'adjustment' OR adjustment_direction IS NULL`
+- `chk_adjustment_reason_required`: `movement_type <> 'adjustment' OR (reason IS NOT NULL AND length(trim(reason)) > 0)`
+- `chk_non_transfer_locations`: `movement_type = 'transfer' OR (location_id IS NOT NULL AND source_location_id IS NULL AND destination_location_id IS NULL)`
+- `chk_transfer_locations`: `movement_type <> 'transfer' OR (location_id IS NULL AND source_location_id IS NOT NULL AND destination_location_id IS NOT NULL AND source_location_id <> destination_location_id)`
+
+Unique constraint: `uq_stock_movements_idempotency_key` on `(idempotency_key)`
 Composite indexes: `(item_id, created_at)`, `(location_id, created_at)`, `(movement_type, created_at)`
 
 ### item_audit_logs
@@ -137,20 +148,22 @@ Composite index: `(item_id, is_active)`
 
 ### Enforced by the database
 - Primary keys, foreign keys, unique constraints, not-null constraints
-- `CHECK (quantity > 0)` on stock_movements — negative or zero movements are impossible
+- `CHECK (quantity > 0)` on `stock_movements` — negative or zero movements are impossible
+- `stock_movements` conditional `CHECK` constraints requiring `adjustment_direction` and non-empty `reason` for adjustments, `location_id` for non-transfers, and distinct `source_location_id`/`destination_location_id` for transfers
+- `UNIQUE (idempotency_key)` on `stock_movements` — prevents duplicate idempotent movements under concurrency
 - `CHECK (reorder_level >= 0)` on items — reorder levels must be non-negative
 - `UNIQUE (user_id, location_id)` on staff_location_assignments — prevents duplicate assignments
 - `UNIQUE (email)` on users — no duplicate emails
 - `UNIQUE (sku)` on items, `UNIQUE (name)` on categories, `UNIQUE (name)` and `UNIQUE (code)` on locations
-- `ON DELETE RESTRICT` on stock_movements → items and users — prevents deleting items or users with movement history
+- `ON DELETE RESTRICT` on stock_movements → items, locations, and users — prevents deleting referenced records with movement history
 - `ON DELETE CASCADE` on audit_logs/notes/alert_dismissals → items — cleaning up metadata when an item is deleted
 
-### Enforced by application code (Phase 2+)
-- Transfers require both source and destination locations (application validates the right fields are set per movement_type)
-- Adjustments require a reason (application refuses to create an adjustment movement with a null reason)
-- Transfers cannot drive a location's stock negative (application checks computed stock before creating the movement)
-- Staff can only record movements at assigned locations (role-based authorization)
-- Append-only semantics (no UPDATE or DELETE endpoints for stock_movements)
+### Enforced by application code
+- Negative stock prevention via deterministic `FOR UPDATE` row locking and derived stock checks before inserting issues, transfers, or decrease adjustments
+- Staff can only record movements and read stock at assigned locations (role-based authorization)
+- Archived items and inactive locations block new stock movements
+- Append-only ledger semantics (no UPDATE/DELETE endpoints for `stock_movements`, plus SQLAlchemy `before_update`/`before_delete` event guards)
+- Idempotency payload mismatch detection (`request_hash` comparison returning HTTP `409 Conflict`)
 
 ## Deliberate denormalization
 

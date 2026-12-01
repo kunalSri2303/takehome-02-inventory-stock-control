@@ -7,46 +7,38 @@ The system has three main components:
 1. **React Frontend** (Vite dev server on port 5173)
    - Single-page application built with React 18 and Vite 5
    - Styled with Tailwind CSS v3
-   - Communicates with the backend via JSON REST API over HTTP
+   - Communicates with the backend via REST API (`frontend/src/api.js`) with Bearer JWT persistence in `localStorage`
    - In development, Vite proxies `/api` and `/health` requests to the backend
+   - Implemented views: Login, Items Catalog (search/filters/sorting/pagination, categories, audit timeline & notes), Stock Ledger (receipt, issue, transfer, manager adjustment, derived stock positions, movement history), Locations & Staff Assignments, and System Status
 
 2. **FastAPI Backend** (Uvicorn on port 8080)
-   - Python application using FastAPI framework
-   - Modular folder structure: `models/`, `schemas/`, `routers/`, `services/`, `core/`, `dependencies/`
-   - Exposes REST endpoints under `/api/v1/` and a root `/health` check
-   - Connects to PostgreSQL via SQLAlchemy ORM with psycopg2 driver
-   - Uses Alembic for database schema migrations
-   - CORS middleware allows the frontend origin
+   - Python application using FastAPI framework and Pydantic V2 schemas
+   - Modular folder structure: `auth/`, `models/`, `schemas/`, `routers/`, `services/`, `core/`, `dependencies/`
+   - Exposes REST endpoints under `/api/v1/` (`auth`, `admin`, `categories`, `locations`, `items`, `stock`, `health`) and root `/health`
+   - Authentication uses Passlib `bcrypt` password hashing, `python-jose` HS256 JWTs, and `OAuth2PasswordRequestForm`
+   - Stock ledger mutations run in `services/stock.py` with deterministic row-level locking (`SELECT ... FOR UPDATE`), `Idempotency-Key` + `request_hash` deduplication/conflict detection, and server-side role/location enforcement
+   - Connects to PostgreSQL via SQLAlchemy ORM with `psycopg2-binary` driver and Alembic migrations
 
 3. **PostgreSQL Database** (port 5434 locally)
-   - Stores all persistent application data
-   - Schema managed entirely through Alembic migrations
-   - 9 application tables covering users, locations, items, stock movements, audit logs, notes, and alert dismissals
+   - Stores all persistent application data across 9 tables managed by Alembic migrations
+   - Enforces check, unique, and `ON DELETE RESTRICT` / `CASCADE` foreign-key constraints directly in the database
 
 ## Where each piece runs
 
-- **Frontend**: Runs in the user's browser. During development, the Vite dev server runs on `localhost:5173`.
-- **Backend**: Runs as a Uvicorn process on `localhost:8080`. In production, would be deployed on a service like Render.
-- **Database**: Runs as a PostgreSQL server on `localhost:5434` (Homebrew postgresql@16). In production, would be a managed service like Supabase or Render PostgreSQL.
+- **Frontend**: Runs in the user's browser (`localhost:5173` in development).
+- **Backend**: Runs as a Uvicorn process (`localhost:8080` in development).
+- **Database**: Runs as a PostgreSQL server (`localhost:5434` locally).
 
 ## Request path for one representative user action
 
-**Example: Health check page load**
+**Example: Recording a stock transfer**
 
-1. User opens `http://localhost:5173` in a browser
-2. Vite dev server serves `index.html` and the React bundle
-3. React `App` component mounts and issues `fetch('http://localhost:8080/health')`
-4. FastAPI receives the GET request on the `/health` route
-5. The route handler depends on `get_db()`, which yields a SQLAlchemy `Session`
-6. The handler executes `SELECT 1` against PostgreSQL to verify connectivity
-7. FastAPI returns `{"status": "ok", "database": "connected", "version": "0.1.0", ...}`
-8. React renders the system status cards based on the response
+1. User submits the transfer form in `StockView.jsx` with a client-generated `Idempotency-Key` header.
+2. `POST /api/v1/stock/movements` authenticates the Bearer JWT via `get_current_active_user` and validates the payload with `StockMovementCreate`.
+3. `services/stock.py` verifies role/location authorization (staff must be assigned to both source and destination locations), checks `idempotency_key` + `request_hash`, locks the `Item` and `Location` rows in ascending ID order with `FOR UPDATE`, derives source on-hand stock from `stock_movements`, rejects insufficient stock, and inserts the immutable movement row before committing.
 
-## What I decided not to build (yet)
+## Not yet built (deferred to Phase 5)
 
-- **Authentication and authorization** — deferred to Phase 2. The User model and roles are defined in the schema, but no JWT/session logic or login endpoints exist yet.
-- **CRUD APIs** — no item, location, category, or user management endpoints. Only the health check is implemented.
-- **Stock movement logic** — the `stock_movements` table exists, but no receipt/issue/transfer/adjustment endpoints or ledger computation.
-- **Dashboard and analytics** — the frontend shows only a system status page, not the business dashboard.
-- **CSV import/export** — no bulk operations.
-- **Low-stock alerts** — the `alert_dismissals` table is in place, but no alert computation or badge logic.
+- **Dashboard analytics** — headline counts, category/location breakdowns, and 8-week receipt/issue charts.
+- **CSV bulk import/export** — bulk item/receipt CSV imports and stock position CSV export.
+- **Low-stock alert workflows** — active low-stock alert badge and manager dismissal/reappearance endpoints (`alert_dismissals` table is in place).
