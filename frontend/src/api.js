@@ -144,6 +144,13 @@ export const api = {
   // Stock Ledger & Positions
   getDashboard: (recentLimit = 10) =>
     request(`/dashboard?recent_limit=${encodeURIComponent(recentLimit)}`),
+  getAlertCount: () => request('/alerts/count'),
+  listAlerts: () => request('/alerts'),
+  dismissAlert: async (itemId, locationId) => {
+    const response = await request(`/alerts/${itemId}/${locationId}/dismiss`, { method: 'POST' })
+    window.dispatchEvent(new Event('inventory-alerts-changed'))
+    return response
+  },
   getDashboardRecentMovements: (params = {}) => {
     const qs = new URLSearchParams()
     Object.entries(params).forEach(([k, v]) => {
@@ -154,12 +161,15 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : ''
     return request(`/dashboard/recent-movements${suffix}`)
   },
-  recordMovement: (payload, idempotencyKey) =>
-    request('/stock/movements', {
+  recordMovement: async (payload, idempotencyKey) => {
+    const response = await request('/stock/movements', {
       method: 'POST',
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
       body: JSON.stringify(payload),
-    }),
+    })
+    window.dispatchEvent(new Event('inventory-alerts-changed'))
+    return response
+  },
   listMovements: (params = {}) => {
     const qs = new URLSearchParams()
     Object.entries(params).forEach(([k, v]) => {
@@ -176,7 +186,10 @@ export const api = {
   importReceiptsCsv: (file) => {
     const formData = new FormData()
     formData.append('file', file)
-    return request('/stock/import-receipts', { method: 'POST', body: formData })
+    return request('/stock/import-receipts', { method: 'POST', body: formData }).then((result) => {
+      window.dispatchEvent(new Event('inventory-alerts-changed'))
+      return result
+    })
   },
   exportStockCsv: async (params = {}) => {
     const qs = new URLSearchParams()

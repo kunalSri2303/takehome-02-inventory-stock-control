@@ -12,6 +12,7 @@ class DashboardKPIs(BaseModel):
     total_active_locations: int
     total_stock_quantity: Decimal
     items_below_reorder: int
+    active_alert_count: int
     total_stock_movements: int
     movements_today: int
     movements_last_7_days: int

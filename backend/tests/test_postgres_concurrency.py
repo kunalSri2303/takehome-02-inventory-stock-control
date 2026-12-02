@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.dependencies.db import get_db
 from app.main import app
 from app.models.category import Category
+from app.models.alert_dismissal import AlertDismissal
 from app.models.item import Item
 from app.models.location import Location
 from app.models.stock_movement import AdjustmentDirection, MovementType, StockMovement
@@ -485,6 +486,44 @@ def test_postgres_concurrent_idempotency(pg_session_factory, pg_seeded):
             assert get_location_stock(db, pg_seeded["item_id"], pg_seeded["loc_a_id"]) == Decimal("25.00")
             count = db.query(StockMovement).count()
             assert count == 1
+        finally:
+            db.close()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_postgres_concurrent_alert_dismissals_are_unique(pg_session_factory, pg_seeded):
+    app.dependency_overrides[get_db] = _override_pg_db(pg_session_factory)
+    try:
+        with TestClient(app) as client:
+            token = client.post(
+                "/api/v1/auth/login",
+                data={"username": pg_seeded["manager_email"], "password": "PgPass123!"},
+            ).json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        barrier = threading.Barrier(8)
+
+        def dismiss():
+            with TestClient(app) as client:
+                barrier.wait()
+                response = client.post(
+                    f"/api/v1/alerts/{pg_seeded['item_id']}/{pg_seeded['loc_a_id']}/dismiss",
+                    headers=headers,
+                )
+                return response.status_code
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            statuses = list(pool.map(lambda _: dismiss(), range(8)))
+        assert statuses == [200] * 8
+
+        db = pg_session_factory()
+        try:
+            active = db.query(AlertDismissal).filter(
+                AlertDismissal.item_id == pg_seeded["item_id"],
+                AlertDismissal.location_id == pg_seeded["loc_a_id"],
+                AlertDismissal.is_active.is_(True),
+            ).count()
+            assert active == 1
         finally:
             db.close()
     finally:

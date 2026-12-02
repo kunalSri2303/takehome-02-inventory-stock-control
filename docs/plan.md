@@ -42,8 +42,15 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - ORM-level immutability listeners on `ItemAuditLog` and `ItemNote` alongside timeline endpoints
 - Frontend `CsvImportPanel`, Item CSV import, Receipt CSV import, and Stock CSV export download
 
-### Phase 7 — Low-Stock Alerts (planned, not yet built)
-- Low-stock alerts with dismissal and reappearance logic
+### Phase 7 — Low-Stock Alerts (completed)
+- Per-location, ledger-derived alerts for active items at or below reorder at active locations
+- Location-level dismissal persistence, episode recovery/reappearance, and race-safe duplicate handling
+- Authenticated list/count/dismiss APIs with manager and staff location scoping
+- Navigation badge and low-stock alert table with dismissal, loading, empty, and error states
+- Tests cover threshold edges, movements, recovery, isolation, archived items, and inactive locations
+
+### Phase 8 — Not started
+- No Phase 8 functionality is included in this implementation.
 
 ## What order I built in, and why
 

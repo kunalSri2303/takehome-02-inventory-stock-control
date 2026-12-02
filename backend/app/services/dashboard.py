@@ -22,6 +22,7 @@ from app.schemas.dashboard import (
     WeeklyActivityPoint,
 )
 from app.services.stock import get_stock_matrix
+from app.services.alerts import get_active_alert_count
 
 ZERO = Decimal("0.00")
 
@@ -317,6 +318,7 @@ def get_dashboard_overview(
         total_active_locations=total_active_locations,
         total_stock_quantity=_q2(total_stock_quantity),
         items_below_reorder=items_below_reorder,
+        active_alert_count=get_active_alert_count(db, current_user).count,
         total_stock_movements=total_stock_movements,
         movements_today=movements_today,
         movements_last_7_days=movements_last_7_days,

@@ -119,6 +119,7 @@ export default function DashboardView({ currentUser }) {
     total_active_locations: 0,
     total_stock_quantity: '0.00',
     items_below_reorder: 0,
+    active_alert_count: 0,
     total_stock_movements: 0,
     movements_today: 0,
     movements_last_7_days: 0,
@@ -195,11 +196,11 @@ export default function DashboardView({ currentUser }) {
           tone="emerald"
         />
         <KpiCard
-          title="At / Below Reorder"
-          value={kpis.items_below_reorder}
-          subtitle="Active items needing attention"
+          title="Active Low-Stock Alerts"
+          value={kpis.active_alert_count}
+          subtitle="Undismissed item and location alerts"
           icon={AlertTriangle}
-          tone={kpis.items_below_reorder > 0 ? 'amber' : 'emerald'}
+          tone={kpis.active_alert_count > 0 ? 'amber' : 'emerald'}
         />
         <KpiCard
           title="Total Stock Movements"

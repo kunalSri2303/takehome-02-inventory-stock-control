@@ -179,6 +179,66 @@ def test_security_uses_real_bcrypt_and_jose():
     assert decode_access_token(token) == "42"
     tampered = token[:-4] + "abcd"
     assert decode_access_token(tampered) is None
+
+
+def _alert_movement(client, headers, item_id, kind, qty, location_id=None, **extra):
+    payload = {"item_id": item_id, "movement_type": kind, "quantity": str(qty), **extra}
+    if location_id is not None:
+        payload["location_id"] = location_id
+    response = client.post("/api/v1/stock/movements", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+
+
+def test_alert_episode_dismissal_recovery_and_reappearance(client, seeded_env):
+    e = seeded_env
+    item_id, loc = e["item"]["id"], e["loc1"]["id"]
+    for other_loc in (e["loc2"]["id"], e["loc3"]["id"]):
+        assert client.put(f"/api/v1/locations/{other_loc}", json={"is_active": False}, headers=e["mgr_h"]).status_code == 200
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 15, loc)
+    _alert_movement(client, e["mgr_h"], item_id, "issue", 1, loc)
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 1
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 2, loc)
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 0
+    _alert_movement(client, e["mgr_h"], item_id, "issue", 1, loc)
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 1
+    assert client.post(f"/api/v1/alerts/{item_id}/{loc}/dismiss", headers=e["mgr_h"]).status_code == 200
+    assert client.post(f"/api/v1/alerts/{item_id}/{loc}/dismiss", headers=e["mgr_h"]).status_code == 200
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 0
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 1, loc)
+    _alert_movement(client, e["mgr_h"], item_id, "issue", 2, loc)
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 1
+
+
+def test_alert_location_authorization_and_count(client, seeded_env):
+    e = seeded_env
+    item_id, a, b = e["item"]["id"], e["loc1"]["id"], e["loc2"]["id"]
+    assert client.put(f"/api/v1/locations/{e['loc3']['id']}", json={"is_active": False}, headers=e["mgr_h"]).status_code == 200
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 16, a)
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 20, b)
+    _alert_movement(client, e["mgr_h"], item_id, "issue", 5, b)
+    response = client.get("/api/v1/alerts", headers=e["mgr_h"]).json()
+    assert [(row["location_id"], row["quantity"]) for row in response["alerts"]] == [(b, "15.00")]
+    assert client.get("/api/v1/alerts/count", headers=e["staff_a_h"]).json() == {"count": 1}
+    assert client.get("/api/v1/alerts/count", headers=e["staff_b_h"]).json() == {"count": 0}
+    assert client.post(f"/api/v1/alerts/{item_id}/{b}/dismiss", headers=e["staff_b_h"]).status_code == 403
+    assert client.post(f"/api/v1/alerts/{item_id}/{a}/dismiss", headers=e["staff_a_h"]).status_code == 409
+
+
+def test_alert_transfer_adjustment_archive_and_inactive_location(client, seeded_env):
+    e = seeded_env
+    item_id, a, b = e["item"]["id"], e["loc1"]["id"], e["loc2"]["id"]
+    assert client.put(f"/api/v1/locations/{e['loc3']['id']}", json={"is_active": False}, headers=e["mgr_h"]).status_code == 200
+    _alert_movement(client, e["mgr_h"], item_id, "receipt", 20, a)
+    _alert_movement(client, e["mgr_h"], item_id, "transfer", 10, source_location_id=a, destination_location_id=b)
+    alerts = client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["alerts"]
+    assert {row["location_id"] for row in alerts} == {a, b}
+    _alert_movement(client, e["mgr_h"], item_id, "adjustment", 5, b, adjustment_direction="decrease", reason="Count correction")
+    assert {row["location_id"] for row in client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["alerts"]} == {a, b}
+    assert client.post(f"/api/v1/items/{item_id}/archive", headers=e["mgr_h"]).status_code == 200
+    assert client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["count"] == 0
+    assert client.post(f"/api/v1/items/{item_id}/restore", headers=e["mgr_h"]).status_code == 200
+    assert client.put(f"/api/v1/locations/{b}", json={"is_active": False}, headers=e["mgr_h"]).status_code == 200
+    assert all(row["location_id"] != b for row in client.get("/api/v1/alerts", headers=e["mgr_h"]).json()["alerts"])
     expired = create_access_token("42", expires_delta=timedelta(minutes=-5))
     assert decode_access_token(expired) is None
 

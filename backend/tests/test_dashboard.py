@@ -107,6 +107,7 @@ def test_dashboard_empty_database_and_zero_activity(client, db_session):
         "total_active_locations": 0,
         "total_stock_quantity": "0.00",
         "items_below_reorder": 0,
+        "active_alert_count": 0,
         "total_stock_movements": 0,
         "movements_today": 0,
         "movements_last_7_days": 0,
@@ -237,6 +238,7 @@ def test_dashboard_kpis_categories_locations_and_staff_isolation(client, db_sess
         "total_active_locations": 2,
         "total_stock_quantity": "75.00",
         "items_below_reorder": 1,  # item2 (10 <= 10); item1 is 65 > 20
+        "active_alert_count": 3,
         "total_stock_movements": 3,
         "movements_today": 1,
         "movements_last_7_days": 2,
@@ -262,6 +264,7 @@ def test_dashboard_kpis_categories_locations_and_staff_isolation(client, db_sess
         "total_active_locations": 1,
         "total_stock_quantity": "25.00",
         "items_below_reorder": 2,  # item1=15<=20 and item2=10<=10 within WH-1
+        "active_alert_count": 2,
         "total_stock_movements": 2,
         "movements_today": 1,
         "movements_last_7_days": 1,

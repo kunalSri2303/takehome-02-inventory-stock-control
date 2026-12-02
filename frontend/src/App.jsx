@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Package, LogOut, Loader2, Boxes, ArrowRightLeft, MapPin, Activity, LayoutDashboard } from 'lucide-react'
+import { Package, LogOut, Loader2, Boxes, ArrowRightLeft, MapPin, Activity, LayoutDashboard, Bell } from 'lucide-react'
 import { api, getStoredToken, setStoredToken } from './api'
 import LoginView from './components/LoginView'
 import DashboardView from './components/DashboardView'
@@ -7,8 +7,9 @@ import ItemsView from './components/ItemsView'
 import StockView from './components/StockView'
 import LocationsStaffView from './components/LocationsStaffView'
 import SystemStatusView from './components/SystemStatusView'
+import AlertsView from './components/AlertsView'
 
-const VALID_TABS = new Set(['dashboard', 'items', 'stock', 'locations', 'status'])
+const VALID_TABS = new Set(['dashboard', 'items', 'stock', 'alerts', 'locations', 'status'])
 
 function getTabFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '')
@@ -21,6 +22,26 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [activeTab, setActiveTab] = useState(getTabFromHash)
+  const [alertCount, setAlertCount] = useState(null)
+
+  const refreshAlertCount = useCallback(async () => {
+    try {
+      setAlertCount((await api.getAlertCount()).count)
+    } catch {
+      setAlertCount(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!currentUser) return undefined
+    refreshAlertCount()
+    const timer = window.setInterval(refreshAlertCount, 30000)
+    window.addEventListener('inventory-alerts-changed', refreshAlertCount)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('inventory-alerts-changed', refreshAlertCount)
+    }
+  }, [currentUser, refreshAlertCount])
 
   const checkHealth = useCallback(async () => {
     setHealthStatus('loading')
@@ -92,6 +113,7 @@ export default function App() {
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'items', label: 'Items', icon: Boxes },
     { id: 'stock', label: 'Stock Ledger', icon: ArrowRightLeft },
+    { id: 'alerts', label: 'Low Stock', icon: Bell },
     { id: 'locations', label: 'Locations & Staff', icon: MapPin },
     { id: 'status', label: 'System Status', icon: Activity },
   ]
@@ -141,6 +163,11 @@ export default function App() {
               >
                 <Icon className="h-4 w-4" />
                 {tab.label}
+                {tab.id === 'alerts' && alertCount !== null && (
+                  <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    {alertCount}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -151,6 +178,7 @@ export default function App() {
         {activeTab === 'dashboard' && <DashboardView currentUser={currentUser} />}
         {activeTab === 'items' && <ItemsView currentUser={currentUser} />}
         {activeTab === 'stock' && <StockView currentUser={currentUser} />}
+        {activeTab === 'alerts' && <AlertsView onAlertsChanged={refreshAlertCount} />}
         {activeTab === 'locations' && <LocationsStaffView currentUser={currentUser} />}
         {activeTab === 'status' && (
           <SystemStatusView health={health} status={healthStatus} onRefresh={checkHealth} />

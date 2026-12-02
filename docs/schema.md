@@ -94,6 +94,7 @@ Composite indexes: `(item_id, created_at)`, `(location_id, created_at)`, `(movem
 |--------|------|-------------|
 | id | Integer | PK, autoincrement |
 | item_id | Integer | FK → items.id (CASCADE), Not Null, Indexed |
+| location_id | Integer | FK → locations.id (CASCADE), Nullable for legacy records, Indexed |
 | changed_by_id | Integer | FK → users.id (RESTRICT), Not Null, Indexed |
 | action | String(50) | Not Null |
 | field_name | String(100) | Nullable |
@@ -126,6 +127,8 @@ Composite index: `(item_id, created_at)`
 | is_active | Boolean | Not Null, Default true, Indexed |
 
 Composite index: `(item_id, is_active)`
+
+Partial unique index: `(item_id, location_id)` where `is_active = true` and `location_id IS NOT NULL`; only one active dismissal can exist for an item's current alert episode at a location.
 
 ## Relationships
 

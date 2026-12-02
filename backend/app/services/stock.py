@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies.auth import get_assigned_location_ids
 from app.models.item import Item
+from app.models.alert_dismissal import AlertDismissal
 from app.models.location import Location
 from app.models.stock_movement import AdjustmentDirection, MovementType, StockMovement
 from app.models.user import User, UserRole
@@ -328,6 +329,22 @@ def create_stock_movement(
             request_hash=req_hash,
         )
         db.add(movement)
+        db.flush()
+        # A dismissed alert belongs to the current below-threshold episode.
+        # End it on the first committed stock recovery so a later decrease
+        # creates a fresh visible alert even if nobody opened the alerts view.
+        affected_locations = (
+            [payload.source_location_id, payload.destination_location_id]
+            if payload.movement_type == MovementType.TRANSFER
+            else [payload.location_id]
+        )
+        for affected_location_id in affected_locations:
+            if get_location_stock(db, item.id, affected_location_id) > Decimal(item.reorder_level):
+                db.query(AlertDismissal).filter(
+                    AlertDismissal.item_id == item.id,
+                    AlertDismissal.location_id == affected_location_id,
+                    AlertDismissal.is_active.is_(True),
+                ).update({AlertDismissal.is_active: False}, synchronize_session=False)
         db.commit()
         db.refresh(movement)
         return movement, True
