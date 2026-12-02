@@ -8,9 +8,11 @@ import {
   History,
   Loader2,
   AlertCircle,
+  Upload,
   X,
 } from 'lucide-react'
 import { api } from '../api'
+import CsvImportPanel from './CsvImportPanel'
 
 export default function ItemsView({ currentUser }) {
   const isManager = currentUser.role === 'manager'
@@ -32,6 +34,7 @@ export default function ItemsView({ currentUser }) {
 
   // Modals / forms
   const [showItemForm, setShowItemForm] = useState(false)
+  const [showImportCsv, setShowImportCsv] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [itemForm, setItemForm] = useState({
     sku: '',
@@ -263,17 +266,39 @@ export default function ItemsView({ currentUser }) {
             <p className="text-xs text-gray-500">{itemsData.total} matching item(s)</p>
           </div>
           {isManager && (
-            <button
-              type="button"
-              onClick={openCreateItem}
-              disabled={categories.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium"
-            >
-              <Plus className="h-4 w-4" />
-              New Item
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowImportCsv((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium"
+              >
+                <Upload className="h-4 w-4" />
+                Import CSV
+              </button>
+              <button
+                type="button"
+                onClick={openCreateItem}
+                disabled={categories.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium"
+              >
+                <Plus className="h-4 w-4" />
+                New Item
+              </button>
+            </div>
           )}
         </div>
+
+        {isManager && showImportCsv && (
+          <div className="mb-5">
+            <CsvImportPanel
+              title="Bulk Import Items (CSV)"
+              columnsHint="sku, name, category, unit_of_measure, reorder_level, description"
+              onUpload={(file) => api.importItemsCsv(file)}
+              onSuccess={loadItems}
+              onClose={() => setShowImportCsv(false)}
+            />
+          </div>
+        )}
 
         {/* Filter bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mb-4">

@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -19,6 +19,7 @@ from app.models.item import Item
 from app.models.item_note import ItemNote
 from app.models.stock_movement import StockMovement
 from app.models.user import User, UserRole
+from app.schemas.csv_ops import CsvImportReport
 from app.schemas.item import (
     ItemCreate,
     ItemListResponse,
@@ -28,6 +29,7 @@ from app.schemas.item import (
     ItemTimelineEntry,
     ItemUpdate,
 )
+from app.services.csv_ops import import_items_csv
 from app.services.stock import get_items_on_hand
 
 router = APIRouter(prefix="/items", tags=["Items"])
@@ -174,6 +176,15 @@ def list_items(
         page=page,
         page_size=page_size,
     )
+
+
+@router.post("/import", response_model=CsvImportReport)
+def import_items_from_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manager),
+):
+    return import_items_csv(db=db, upload=file, current_user=current_user)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
@@ -367,6 +378,16 @@ def delete_item(
     if not item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Item not found"
+        )
+    has_movements = (
+        db.query(StockMovement.id)
+        .filter(StockMovement.item_id == item_id)
+        .first()
+    )
+    if has_movements:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete item with historical records",
         )
     db.delete(item)
     try:

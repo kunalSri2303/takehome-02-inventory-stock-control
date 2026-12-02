@@ -129,6 +129,11 @@ export const api = {
     request(`/items/${id}/archive`, { method: 'POST' }),
   restoreItem: (id) =>
     request(`/items/${id}/restore`, { method: 'POST' }),
+  importItemsCsv: (file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request('/items/import', { method: 'POST', body: formData })
+  },
   getItemTimeline: (id) => request(`/items/${id}/timeline`),
   addItemNote: (id, note) =>
     request(`/items/${id}/notes`, {
@@ -168,6 +173,43 @@ export const api = {
   getItemStock: (itemId) => request(`/stock/items/${itemId}`),
   getLocationStock: (locationId) => request(`/stock/locations/${locationId}`),
   getStockSummary: () => request('/stock/summary'),
+  importReceiptsCsv: (file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request('/stock/import-receipts', { method: 'POST', body: formData })
+  },
+  exportStockCsv: async (params = {}) => {
+    const qs = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        qs.set(k, String(v))
+      }
+    })
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    const url = `${API_V1}/stock/export${suffix}`
+    const token = getStoredToken()
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) {
+      let data = null
+      try {
+        data = await res.json()
+      } catch {
+        data = null
+      }
+      throw new Error(formatApiError(data, `Export failed (${res.status})`))
+    }
+    const blob = await res.blob()
+    const blobUrl = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = 'stock-positions.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(blobUrl)
+  },
 
   // Admin (Manager only)
   listUsers: () => request('/admin/users'),

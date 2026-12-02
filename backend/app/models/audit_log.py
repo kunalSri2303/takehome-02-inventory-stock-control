@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, event
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -39,3 +39,13 @@ class ItemAuditLog(Base):
     # Relationships
     item = relationship("Item", back_populates="audit_logs")
     user = relationship("User", back_populates="audit_logs")
+
+
+@event.listens_for(ItemAuditLog, "before_update")
+def _prevent_audit_log_update(mapper, connection, target):
+    raise ValueError("ItemAuditLog records are immutable and cannot be updated.")
+
+
+@event.listens_for(ItemAuditLog, "before_delete")
+def _prevent_audit_log_delete(mapper, connection, target):
+    raise ValueError("ItemAuditLog records are immutable and cannot be deleted.")

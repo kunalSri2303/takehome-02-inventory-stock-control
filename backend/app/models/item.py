@@ -35,12 +35,15 @@ class Item(Base, TimestampMixin):
     audit_logs = relationship(
         "ItemAuditLog",
         back_populates="item",
+        passive_deletes=True,
     )
     notes = relationship(
         "ItemNote",
         back_populates="item",
+        passive_deletes=True,
     )
     alert_dismissals = relationship(
         "AlertDismissal",
         back_populates="item",
+        passive_deletes=True,
     )

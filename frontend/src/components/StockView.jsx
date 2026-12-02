@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRightLeft, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { ArrowRightLeft, AlertCircle, CheckCircle2, Download, Loader2, Upload } from 'lucide-react'
 import { api } from '../api'
+import CsvImportPanel from './CsvImportPanel'
 
 function makeIdempotencyKey() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -37,6 +38,8 @@ export default function StockView({ currentUser }) {
   const [reason, setReason] = useState('')
   const [idempotencyKey, setIdempotencyKey] = useState(makeIdempotencyKey)
   const [submitting, setSubmitting] = useState(false)
+  const [showImportReceipts, setShowImportReceipts] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const loadReferenceData = useCallback(async () => {
     try {
@@ -122,6 +125,18 @@ export default function StockView({ currentUser }) {
     }
   }
 
+  const handleExportCsv = async () => {
+    setError('')
+    setExporting(true)
+    try {
+      await api.exportStockCsv()
+    } catch (err) {
+      setError(err.message || 'Failed to export CSV')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(movementsData.total / movementsData.page_size))
 
   return (
@@ -141,10 +156,34 @@ export default function StockView({ currentUser }) {
 
       {/* Record Movement Form */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
-          <h2 className="text-lg font-semibold text-gray-900">Record Stock Movement</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-lg font-semibold text-gray-900">Record Stock Movement</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowImportReceipts((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-xs font-medium text-gray-700"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Import Receipts CSV
+          </button>
         </div>
+
+        {showImportReceipts && (
+          <div className="mb-5">
+            <CsvImportPanel
+              title="Bulk Import Stock Receipts (CSV)"
+              columnsHint="sku, location_code, quantity, reason, idempotency_key"
+              onUpload={(file) => api.importReceiptsCsv(file)}
+              onSuccess={async () => {
+                await Promise.all([loadReferenceData(), loadMovements()])
+              }}
+              onClose={() => setShowImportReceipts(false)}
+            />
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
@@ -297,9 +336,20 @@ export default function StockView({ currentUser }) {
 
       {/* Derived Stock Summary */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 className="text-base font-semibold text-gray-900 mb-3">
-          Derived On-Hand Stock Positions
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h3 className="text-base font-semibold text-gray-900">
+            Derived On-Hand Stock Positions
+          </h3>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 text-xs font-medium text-gray-700"
+          >
+            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting ? 'Exporting…' : 'Export Stock CSV'}
+          </button>
+        </div>
         {summary.length === 0 ? (
           <p className="text-sm text-gray-500">No stock movements recorded yet.</p>
         ) : (

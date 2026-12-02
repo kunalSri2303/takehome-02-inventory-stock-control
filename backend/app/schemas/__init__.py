@@ -8,6 +8,7 @@ from app.schemas.auth import (
     UserStatusUpdate,
 )
 from app.schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
+from app.schemas.csv_ops import CsvImportReport, CsvRowResult
 from app.schemas.dashboard import (
     CategoryStockSummary,
     DashboardKPIs,
@@ -47,6 +48,8 @@ __all__ = [
     "CategoryRead",
     "CategoryStockSummary",
     "CategoryUpdate",
+    "CsvImportReport",
+    "CsvRowResult",
     "DashboardKPIs",
     "DashboardOverviewResponse",
     "HealthCheckResponse",

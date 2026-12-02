@@ -35,8 +35,14 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - Sortable/paginated recent stock activity with manager/staff location isolation
 - React `DashboardView` with responsive charts and role-scoped views
 
-### Phases 6–7 — CSV Import/Export & Low-Stock Alerts (planned, not yet built)
-- CSV bulk item/receipt import and stock position export
+### Phase 6 — CSV Import/Export & Audit History (completed)
+- Item bulk CSV import (`/api/v1/items/import`) with per-row validation and `ItemAuditLog` creation
+- Receipt bulk CSV import (`/api/v1/stock/import-receipts`) reusing `create_stock_movement`, ledger rules, idempotency, and staff location authorization
+- Ledger-derived stock CSV export (`/api/v1/stock/export`) scoped to accessible locations
+- ORM-level immutability listeners on `ItemAuditLog` and `ItemNote` alongside timeline endpoints
+- Frontend `CsvImportPanel`, Item CSV import, Receipt CSV import, and Stock CSV export download
+
+### Phase 7 — Low-Stock Alerts (planned, not yet built)
 - Low-stock alerts with dismissal and reappearance logic
 
 ## What order I built in, and why

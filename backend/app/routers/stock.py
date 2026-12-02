@@ -1,6 +1,8 @@
+import io
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -8,6 +10,7 @@ from app.dependencies.auth import get_assigned_location_ids, get_current_active_
 from app.dependencies.db import get_db
 from app.models.stock_movement import MovementType, StockMovement
 from app.models.user import User, UserRole
+from app.schemas.csv_ops import CsvImportReport
 from app.schemas.stock import (
     ItemStockResponse,
     LocationStockResponse,
@@ -16,6 +19,7 @@ from app.schemas.stock import (
     StockMovementRead,
     StockSummaryResponse,
 )
+from app.services.csv_ops import export_stock_csv, import_receipts_csv
 from app.services.stock import (
     create_stock_movement,
     get_item_stock_detail,
@@ -164,3 +168,34 @@ def stock_summary(
     current_user: User = Depends(get_current_active_user),
 ):
     return get_stock_summary(db=db, current_user=current_user)
+
+
+@router.post("/import-receipts", response_model=CsvImportReport)
+def import_receipts_from_csv(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    return import_receipts_csv(db=db, upload=file, current_user=current_user)
+
+
+@router.get("/export")
+def export_stock_positions_csv(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+    location_id: Optional[int] = Query(default=None),
+    category_id: Optional[int] = Query(default=None),
+    include_archived: bool = Query(default=False),
+):
+    csv_text = export_stock_csv(
+        db=db,
+        current_user=current_user,
+        location_id=location_id,
+        category_id=category_id,
+        include_archived=include_archived,
+    )
+    return StreamingResponse(
+        io.BytesIO(csv_text.encode("utf-8")),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="stock-positions.csv"'},
+    )
