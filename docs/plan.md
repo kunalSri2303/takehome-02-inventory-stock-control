@@ -29,10 +29,15 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - Deterministic row locking, idempotency key deduplication/conflict detection, and location assignment enforcement
 - Frontend views for Auth, Items, Stock Ledger, Locations & Staff, and System Status
 
-### Phase 5 — Dashboard, CSV & Alerts (planned, not yet built)
-- Dashboard with aggregation queries and 8-week charts
-- CSV import/export
-- Low-stock alerts with dismissal logic
+### Phase 5 — Dashboard & Stock Analytics (completed)
+- Dashboard KPIs, category-wise and location-wise stock summaries (`services/dashboard.py`, `routers/dashboard.py`)
+- Eight-week UTC stock activity analytics across receipts, issues, transfers, and adjustments
+- Sortable/paginated recent stock activity with manager/staff location isolation
+- React `DashboardView` with responsive charts and role-scoped views
+
+### Phases 6–7 — CSV Import/Export & Low-Stock Alerts (planned, not yet built)
+- CSV bulk item/receipt import and stock position export
+- Low-stock alerts with dismissal and reappearance logic
 
 ## What order I built in, and why
 

@@ -8,6 +8,15 @@ from app.schemas.auth import (
     UserStatusUpdate,
 )
 from app.schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
+from app.schemas.dashboard import (
+    CategoryStockSummary,
+    DashboardKPIs,
+    DashboardOverviewResponse,
+    LocationStockSummary,
+    RecentMovementItem,
+    RecentMovementsResponse,
+    WeeklyActivityPoint,
+)
 from app.schemas.health import HealthCheckResponse
 from app.schemas.item import (
     ItemCreate,
@@ -36,8 +45,15 @@ __all__ = [
     "AssignmentRead",
     "CategoryCreate",
     "CategoryRead",
+    "CategoryStockSummary",
     "CategoryUpdate",
+    "DashboardKPIs",
+    "DashboardOverviewResponse",
     "HealthCheckResponse",
+    "LocationStockSummary",
+    "RecentMovementItem",
+    "RecentMovementsResponse",
+    "WeeklyActivityPoint",
     "ItemCreate",
     "ItemListResponse",
     "ItemNoteCreate",

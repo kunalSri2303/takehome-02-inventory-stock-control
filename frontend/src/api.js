@@ -137,6 +137,18 @@ export const api = {
     }),
 
   // Stock Ledger & Positions
+  getDashboard: (recentLimit = 10) =>
+    request(`/dashboard?recent_limit=${encodeURIComponent(recentLimit)}`),
+  getDashboardRecentMovements: (params = {}) => {
+    const qs = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') {
+        qs.set(k, String(v))
+      }
+    })
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return request(`/dashboard/recent-movements${suffix}`)
+  },
   recordMovement: (payload, idempotencyKey) =>
     request('/stock/movements', {
       method: 'POST',

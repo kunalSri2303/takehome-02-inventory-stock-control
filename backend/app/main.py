@@ -6,6 +6,7 @@ from app.routers import (
     admin_router,
     auth_router,
     category_router,
+    dashboard_router,
     health_router,
     item_router,
     location_router,
@@ -40,6 +41,7 @@ app.include_router(category_router, prefix=settings.API_V1_STR)
 app.include_router(location_router, prefix=settings.API_V1_STR)
 app.include_router(item_router, prefix=settings.API_V1_STR)
 app.include_router(stock_router, prefix=settings.API_V1_STR)
+app.include_router(dashboard_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/", tags=["Root"])

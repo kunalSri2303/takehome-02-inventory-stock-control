@@ -489,3 +489,92 @@ def test_postgres_concurrent_idempotency(pg_session_factory, pg_seeded):
             db.close()
     finally:
         app.dependency_overrides.clear()
+
+
+def test_postgres_dashboard_overview_and_staff_isolation(pg_session_factory, pg_seeded):
+    from app.models.staff_assignment import StaffLocationAssignment
+
+    db = pg_session_factory()
+    try:
+        staff = User(
+            email="pgstaff@example.com",
+            hashed_password=get_password_hash("PgPass123!"),
+            full_name="PG Staff",
+            role=UserRole.STAFF,
+            is_active=True,
+        )
+        db.add(staff)
+        db.flush()
+        db.add(
+            StaffLocationAssignment(
+                user_id=staff.id,
+                location_id=pg_seeded["loc_a_id"],
+                assigned_by_id=pg_seeded["manager_id"],
+            )
+        )
+        db.add_all(
+            [
+                StockMovement(
+                    item_id=pg_seeded["item_id"],
+                    movement_type=MovementType.RECEIPT,
+                    quantity=Decimal("40.00"),
+                    location_id=pg_seeded["loc_a_id"],
+                    user_id=pg_seeded["manager_id"],
+                ),
+                StockMovement(
+                    item_id=pg_seeded["item_id"],
+                    movement_type=MovementType.RECEIPT,
+                    quantity=Decimal("25.00"),
+                    location_id=pg_seeded["loc_b_id"],
+                    user_id=pg_seeded["manager_id"],
+                ),
+                StockMovement(
+                    item_id=pg_seeded["item_id"],
+                    movement_type=MovementType.TRANSFER,
+                    quantity=Decimal("10.00"),
+                    source_location_id=pg_seeded["loc_a_id"],
+                    destination_location_id=pg_seeded["loc_b_id"],
+                    user_id=pg_seeded["manager_id"],
+                ),
+            ]
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    app.dependency_overrides[get_db] = _override_pg_db(pg_session_factory)
+    try:
+        with TestClient(app) as c:
+            mgr_tok = c.post(
+                "/api/v1/auth/login",
+                data={"username": pg_seeded["manager_email"], "password": "PgPass123!"},
+            ).json()["access_token"]
+            staff_tok = c.post(
+                "/api/v1/auth/login",
+                data={"username": "pgstaff@example.com", "password": "PgPass123!"},
+            ).json()["access_token"]
+
+            mgr_dash = c.get(
+                "/api/v1/dashboard",
+                headers={"Authorization": f"Bearer {mgr_tok}"},
+            )
+            assert mgr_dash.status_code == 200
+            mdata = mgr_dash.json()
+            assert mdata["kpis"]["total_stock_quantity"] == "65.00"
+            assert mdata["kpis"]["total_stock_movements"] == 3
+            assert len(mdata["weekly_activity"]) == 8
+            assert mdata["weekly_activity"][-1]["receipt_quantity"] == "65.00"
+            assert mdata["weekly_activity"][-1]["transfer_quantity"] == "10.00"
+
+            staff_dash = c.get(
+                "/api/v1/dashboard",
+                headers={"Authorization": f"Bearer {staff_tok}"},
+            )
+            assert staff_dash.status_code == 200
+            sdata = staff_dash.json()
+            assert sdata["kpis"]["total_active_locations"] == 1
+            assert sdata["kpis"]["total_stock_quantity"] == "30.00"
+            assert [l["location_code"] for l in sdata["locations"]] == ["PG-A"]
+            assert sdata["kpis"]["total_stock_movements"] == 2
+    finally:
+        app.dependency_overrides.clear()

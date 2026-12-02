@@ -9,14 +9,15 @@ The system has three main components:
    - Styled with Tailwind CSS v3
    - Communicates with the backend via REST API (`frontend/src/api.js`) with Bearer JWT persistence in `localStorage`
    - In development, Vite proxies `/api` and `/health` requests to the backend
-   - Implemented views: Login, Items Catalog (search/filters/sorting/pagination, categories, audit timeline & notes), Stock Ledger (receipt, issue, transfer, manager adjustment, derived stock positions, movement history), Locations & Staff Assignments, and System Status
+   - Implemented views: Login, Dashboard (KPIs, category & location summaries, 8-week activity chart, sortable/paginated recent movements), Items Catalog (search/filters/sorting/pagination, categories, audit timeline & notes), Stock Ledger (receipt, issue, transfer, manager adjustment, derived stock positions, movement history), Locations & Staff Assignments, and System Status
 
 2. **FastAPI Backend** (Uvicorn on port 8080)
    - Python application using FastAPI framework and Pydantic V2 schemas
    - Modular folder structure: `auth/`, `models/`, `schemas/`, `routers/`, `services/`, `core/`, `dependencies/`
-   - Exposes REST endpoints under `/api/v1/` (`auth`, `admin`, `categories`, `locations`, `items`, `stock`, `health`) and root `/health`
+   - Exposes REST endpoints under `/api/v1/` (`auth`, `admin`, `categories`, `locations`, `items`, `stock`, `dashboard`, `health`) and root `/health`
    - Authentication uses Passlib `bcrypt` password hashing, `python-jose` HS256 JWTs, and `OAuth2PasswordRequestForm`
    - Stock ledger mutations run in `services/stock.py` with deterministic row-level locking (`SELECT ... FOR UPDATE`), `Idempotency-Key` + `request_hash` deduplication/conflict detection, and server-side role/location enforcement
+   - Dashboard analytics run in `services/dashboard.py` (`/api/v1/dashboard` and `/api/v1/dashboard/recent-movements`) using SQL date/movement aggregation, derived ledger stock balances via `get_stock_matrix`, and server-side staff location scoping
    - Connects to PostgreSQL via SQLAlchemy ORM with `psycopg2-binary` driver and Alembic migrations
 
 3. **PostgreSQL Database** (port 5434 locally)
@@ -37,8 +38,7 @@ The system has three main components:
 2. `POST /api/v1/stock/movements` authenticates the Bearer JWT via `get_current_active_user` and validates the payload with `StockMovementCreate`.
 3. `services/stock.py` verifies role/location authorization (staff must be assigned to both source and destination locations), checks `idempotency_key` + `request_hash`, locks the `Item` and `Location` rows in ascending ID order with `FOR UPDATE`, derives source on-hand stock from `stock_movements`, rejects insufficient stock, and inserts the immutable movement row before committing.
 
-## Not yet built (deferred to Phase 5)
+## Not yet built (deferred to Phases 6–7)
 
-- **Dashboard analytics** — headline counts, category/location breakdowns, and 8-week receipt/issue charts.
 - **CSV bulk import/export** — bulk item/receipt CSV imports and stock position CSV export.
 - **Low-stock alert workflows** — active low-stock alert badge and manager dismissal/reappearance endpoints (`alert_dismissals` table is in place).

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Package, LogOut, Loader2, Boxes, ArrowRightLeft, MapPin, Activity } from 'lucide-react'
+import { Package, LogOut, Loader2, Boxes, ArrowRightLeft, MapPin, Activity, LayoutDashboard } from 'lucide-react'
 import { api, getStoredToken, setStoredToken } from './api'
 import LoginView from './components/LoginView'
+import DashboardView from './components/DashboardView'
 import ItemsView from './components/ItemsView'
 import StockView from './components/StockView'
 import LocationsStaffView from './components/LocationsStaffView'
 import SystemStatusView from './components/SystemStatusView'
 
-const VALID_TABS = new Set(['items', 'stock', 'locations', 'status'])
+const VALID_TABS = new Set(['dashboard', 'items', 'stock', 'locations', 'status'])
 
 function getTabFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '')
-  return VALID_TABS.has(hash) ? hash : 'items'
+  return VALID_TABS.has(hash) ? hash : 'dashboard'
 }
 
 export default function App() {
@@ -88,6 +89,7 @@ export default function App() {
   }
 
   const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'items', label: 'Items', icon: Boxes },
     { id: 'stock', label: 'Stock Ledger', icon: ArrowRightLeft },
     { id: 'locations', label: 'Locations & Staff', icon: MapPin },
@@ -146,6 +148,7 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeTab === 'dashboard' && <DashboardView currentUser={currentUser} />}
         {activeTab === 'items' && <ItemsView currentUser={currentUser} />}
         {activeTab === 'stock' && <StockView currentUser={currentUser} />}
         {activeTab === 'locations' && <LocationsStaffView currentUser={currentUser} />}
