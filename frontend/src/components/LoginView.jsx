@@ -1,6 +1,15 @@
 import { useState } from 'react'
-import { Package, Lock, Mail, AlertCircle, Loader2, CheckCircle, XCircle } from 'lucide-react'
+import { Package, Lock, Mail, AlertCircle, Loader2, CheckCircle, XCircle, KeyRound } from 'lucide-react'
 import { api } from '../api'
+
+// Public demo accounts created by backend/scripts/seed_demo_data.py.
+// Shown so reviewers can sign in without asking; set VITE_SHOW_DEMO_ACCOUNTS=false to hide.
+const DEMO_ACCOUNTS = [
+  { role: 'Manager', email: 'manager@example.com', password: 'DemoManager#2026', scope: 'All locations' },
+  { role: 'Staff', email: 'staff@example.com', password: 'DemoStaff#2026', scope: 'Main Warehouse, Retail North' },
+  { role: 'Staff', email: 'staff.south@example.com', password: 'DemoStaff#2026', scope: 'Retail South' },
+]
+const SHOW_DEMO_ACCOUNTS = import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false'
 
 export default function LoginView({ health, healthStatus, onLoginSuccess }) {
   const [email, setEmail] = useState('')
@@ -88,6 +97,35 @@ export default function LoginView({ health, healthStatus, onLoginSuccess }) {
               {submitting ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
+
+          {SHOW_DEMO_ACCOUNTS && (
+            <div className="mt-6 rounded-md border border-indigo-100 bg-indigo-50 p-3">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-900 mb-2">
+                <KeyRound className="h-3.5 w-3.5" /> Demo accounts — click one to fill the form
+              </div>
+              <ul className="space-y-1.5">
+                {DEMO_ACCOUNTS.map((acct) => (
+                  <li key={acct.email}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail(acct.email)
+                        setPassword(acct.password)
+                        setError('')
+                      }}
+                      className="w-full text-left rounded px-2 py-1.5 bg-white border border-indigo-100 hover:border-indigo-300 text-xs"
+                    >
+                      <span className="font-semibold text-gray-900">{acct.role}</span>
+                      <span className="text-gray-500"> · {acct.scope}</span>
+                      <span className="block font-mono text-gray-700">
+                        {acct.email} / {acct.password}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
             <span>API &amp; Database Status</span>

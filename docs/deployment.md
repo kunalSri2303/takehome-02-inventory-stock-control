@@ -142,6 +142,23 @@ It refuses to run if a manager already exists. Never store the initial password 
 source, build output, or this repository. Then sign in and create staff accounts
 through the manager UI.
 
+## Public demo data
+
+For the public demo deployment, seed an empty database instead of bootstrapping
+a manager. From `backend/`, after `alembic upgrade head`:
+
+```sh
+python -m scripts.seed_demo_data
+```
+
+It creates three locations, five categories, fifteen items, nine weeks of
+receipts, issues, transfers and one adjustment, a few notes and field changes,
+and three public demo accounts (one manager, two staff with different locations).
+It refuses to run if any user exists, so it can't mix demo data into a real
+database. The demo passwords are public on purpose: they are listed in
+`SUBMISSION.md` and on the login screen. The frontend shows them unless it is
+built with `VITE_SHOW_DEMO_ACCOUNTS=false`, so set that for any non-demo deployment.
+
 ## Production signing key
 
 Generate a fresh key in a trusted terminal, then place it directly in the selected

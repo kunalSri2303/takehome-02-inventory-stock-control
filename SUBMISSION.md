@@ -10,12 +10,21 @@
 The stack is React 18/Vite, FastAPI/Pydantic V2, SQLAlchemy, Alembic, and PostgreSQL.
 No hosting provider was selected or deployment performed. Provider-neutral
 production setup and migration instructions are in [`docs/deployment.md`](docs/deployment.md).
-No demo credentials are published; the application has no default account. Create
-the first manager through `backend/scripts/create_initial_manager.py` after migrations.
+The demo database is seeded with `python -m scripts.seed_demo_data` (see
+[`docs/deployment.md`](docs/deployment.md#public-demo-data)). The login screen lists the
+demo accounts below and fills the form when one is clicked.
 
 ## Demo credentials
 
-No public demo environment is deployed, so there are no public demo credentials.
+| Role | Email | Password | Locations |
+|---|---|---|---|
+| Manager | `manager@example.com` | `DemoManager#2026` | All locations |
+| Staff | `staff@example.com` | `DemoStaff#2026` | Main Warehouse, Retail North |
+| Staff | `staff.south@example.com` | `DemoStaff#2026` | Retail South |
+
+The two staff accounts are assigned to different locations, so signing in as each
+one shows that alerts, stock and movement permissions are limited to that staff
+member's locations.
 
 ## Goal checklist
 
