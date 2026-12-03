@@ -5,7 +5,12 @@ Run from backend/ after `alembic upgrade head`:
     python -m scripts.seed_demo_data
 
 The script refuses to run when any user already exists, so it can never
-overwrite or mix with real data. The demo passwords below are intentionally
+overwrite or mix with real data.
+
+To make the demo logins work on a database that already has data (for example
+an older local database), run with --accounts-only. That creates or updates
+only the three demo accounts (password, role, active flag) and assigns the
+staff accounts to the demo location codes that exist. Nothing else changes. The demo passwords below are intentionally
 public: the assignment asks for demo credentials for every role to be
 published in SUBMISSION.md and they are shown on the login screen. Never use
 this script against a database holding real accounts.
@@ -13,6 +18,7 @@ this script against a database holding real accounts.
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import argparse
 import random
 import sys
 
@@ -28,6 +34,11 @@ from app.models.stock_movement import AdjustmentDirection, MovementType, StockMo
 from app.models.user import User, UserRole
 
 # Keep in sync with frontend/src/components/LoginView.jsx and SUBMISSION.md.
+# Staff location access by location code.
+DEMO_STAFF_LOCATIONS = {
+    "staff@example.com": ["WH-MAIN", "RT-NORTH"],
+    "staff.south@example.com": ["RT-SOUTH"],
+}
 DEMO_ACCOUNTS = [
     ("manager@example.com", "DemoManager#2026", "Maya Manager", UserRole.MANAGER),
     ("staff@example.com", "DemoStaff#2026", "Sam Staff", UserRole.STAFF),
@@ -68,12 +79,74 @@ ITEMS = [
 ]
 
 
+def sync_demo_accounts() -> int:
+    """Create or update only the demo accounts; leave all other data untouched."""
+    db = SessionLocal()
+    try:
+        users = {}
+        for email, password, name, role in DEMO_ACCOUNTS:
+            user = db.query(User).filter(User.email == email).first()
+            if user is None:
+                user = User(email=email, full_name=name)
+                db.add(user)
+                print(f"created  {email}")
+            else:
+                print(f"updated  {email}")
+            user.hashed_password = get_password_hash(password)
+            user.role = role
+            user.is_active = True
+            users[email] = user
+        db.flush()
+
+        manager = users["manager@example.com"]
+        for email, codes in DEMO_STAFF_LOCATIONS.items():
+            for code in codes:
+                loc = db.query(Location).filter(Location.code == code).first()
+                if loc is None:
+                    print(f"  skip assignment: location {code} does not exist")
+                    continue
+                exists = (
+                    db.query(StaffLocationAssignment)
+                    .filter_by(user_id=users[email].id, location_id=loc.id)
+                    .first()
+                )
+                if exists is None:
+                    db.add(
+                        StaffLocationAssignment(
+                            user_id=users[email].id,
+                            location_id=loc.id,
+                            assigned_by_id=manager.id,
+                        )
+                    )
+                    print(f"  assigned {email} -> {code}")
+        db.commit()
+        return 0
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--accounts-only",
+        action="store_true",
+        help="only create/update the demo accounts on an existing database",
+    )
+    if parser.parse_args().accounts_only:
+        return sync_demo_accounts()
+
     rng = random.Random(42)
     db = SessionLocal()
     try:
         if db.query(User).first():
-            print("Users already exist; refusing to seed demo data.", file=sys.stderr)
+            print(
+                "Users already exist; refusing to seed demo data. "
+                "Use --accounts-only to just add the demo logins.",
+                file=sys.stderr,
+            )
             return 1
 
         now = datetime.now(timezone.utc)
@@ -107,18 +180,15 @@ def main() -> int:
         manager = users["manager@example.com"]
         staff = users["staff@example.com"]
         staff_south = users["staff.south@example.com"]
-        for user, code in [
-            (staff, "WH-MAIN"),
-            (staff, "RT-NORTH"),
-            (staff_south, "RT-SOUTH"),
-        ]:
-            db.add(
-                StaffLocationAssignment(
-                    user_id=user.id,
-                    location_id=locations[code].id,
-                    assigned_by_id=manager.id,
+        for email, codes in DEMO_STAFF_LOCATIONS.items():
+            for code in codes:
+                db.add(
+                    StaffLocationAssignment(
+                        user_id=users[email].id,
+                        location_id=locations[code].id,
+                        assigned_by_id=manager.id,
+                    )
                 )
-            )
 
         items = []
         for sku, name, cat, unit, reorder in ITEMS:

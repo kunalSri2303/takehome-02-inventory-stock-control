@@ -156,7 +156,12 @@ receipts, issues, transfers and one adjustment, a few notes and field changes,
 and three public demo accounts (one manager, two staff with different locations).
 It refuses to run if any user exists, so it can't mix demo data into a real
 database. The demo passwords are public on purpose: they are listed in
-`SUBMISSION.md` and on the login screen. The frontend shows them unless it is
+`SUBMISSION.md` and on the login screen.
+
+If the database already has users (an older local database, for example), the
+full seed refuses to run. To just make the demo logins work there, run
+`python -m scripts.seed_demo_data --accounts-only`: it creates or resets only the
+three demo accounts and their location assignments, and changes nothing else. The frontend shows them unless it is
 built with `VITE_SHOW_DEMO_ACCOUNTS=false`, so set that for any non-demo deployment.
 
 ## Production signing key
