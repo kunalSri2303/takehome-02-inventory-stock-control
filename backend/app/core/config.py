@@ -33,7 +33,8 @@ class Settings(BaseSettings):
 
     @property
     def DATABASE_URL(self) -> str:
-        url = self.DATABASE_URL_RAW
+        # Tolerate whitespace or quotes copied in with the value from a host dashboard.
+        url = self.DATABASE_URL_RAW.strip().strip("'\"").strip()
         # Convert postgres:// or postgresql:// to postgresql+psycopg2:// for SQLAlchemy
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)

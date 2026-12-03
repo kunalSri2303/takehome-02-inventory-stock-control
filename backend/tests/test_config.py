@@ -34,6 +34,13 @@ def test_production_requires_postgresql_on_a_non_loopback_host():
         production_settings(DATABASE_URL="postgresql://localhost:5432/inventory")
 
 
+def test_database_url_ignores_pasted_whitespace_and_quotes():
+    url = "postgresql://user:pw@db.example.com:5432/postgres?sslmode=require"
+    for raw in (f" {url} ", f"'{url}'", f'"{url}"\n'):
+        settings = production_settings(DATABASE_URL=raw)
+        assert settings.DATABASE_URL == url.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+
 @pytest.mark.parametrize(
     "origins",
     ["", "*", "http://inventory.example.com", "https://inventory.example.com/path"],
