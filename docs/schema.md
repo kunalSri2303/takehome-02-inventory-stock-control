@@ -120,6 +120,7 @@ Composite index: `(item_id, created_at)`
 |--------|------|-------------|
 | id | Integer | PK, autoincrement |
 | item_id | Integer | FK → items.id (CASCADE), Not Null, Indexed |
+| location_id | Integer | FK → locations.id (CASCADE), Nullable for legacy item-wide records, Indexed |
 | dismissed_by_id | Integer | FK → users.id (RESTRICT), Not Null, Indexed |
 | dismissed_at | DateTime(tz) | Not Null |
 | stock_level_at_dismissal | Numeric(12,2) | Nullable |
@@ -128,7 +129,7 @@ Composite index: `(item_id, created_at)`
 
 Composite index: `(item_id, is_active)`
 
-Partial unique index: `(item_id, location_id)` where `is_active = true` and `location_id IS NOT NULL`; only one active dismissal can exist for an item's current alert episode at a location.
+Partial unique index: `(item_id, location_id)` where `is_active = true` and `location_id IS NOT NULL`; only one active dismissal can exist for an item's current alert episode at a location. Dismissals remain active while ledger-derived quantity is at or below reorder level, and are deactivated after recovery above that level.
 
 ## Relationships
 
@@ -172,9 +173,31 @@ Partial unique index: `(item_id, location_id)` where `is_active = true` and `loc
 
 None in Phase 1. On-hand stock is always derived by summing `stock_movements`, never stored directly. This is a core design rule from the assignment.
 
+## Migration history and operations
+
+Alembic revisions are linear: `e7f47ce63c93` creates the base tables and enums,
+`20231201_stock_constraints` adds movement direction/idempotency constraints, and
+`20231202_alert_dismissals` adds location-scoped alert dismissals and their partial
+unique index. Apply with `alembic upgrade head` from `backend/`; use `alembic check`
+to compare the live schema with ORM metadata. The base downgrade removes its
+PostgreSQL enum types so a subsequent fresh upgrade can recreate them. That cleanup
+was added only to the established base revision's `downgrade()`; its revision ID and
+`upgrade()` schema are unchanged. Existing databases at head do not replay it during
+normal upgrades. The alert revision's docstring correction does not change its
+revision ID or operations. Validate fresh and existing-history upgrades and
+downgrades only in disposable databases.
+
 ## What would break first at 100× the data
 
 1. **On-hand stock computation** — currently requires a full scan of `stock_movements` for an item. At 100× data, this needs a materialized view or cached aggregate, refreshed on each movement.
 2. **Item listing with on-hand quantities** — joining items with their computed stock across all locations is O(movements), not O(items). Would need periodic denormalization or a summary table.
 3. **Dashboard aggregations** — "movements today" and "this week" queries scan `stock_movements` by `created_at`. The composite indexes (`item_id, created_at` etc.) help, but at scale, partial indexes or materialized views would be needed.
 4. **Audit log timeline** — with many field changes per item, the `(item_id, created_at)` index keeps lookups fast, but rendering the full timeline could be slow for items with thousands of changes. Pagination is essential.
+
+
+Compatibility review: the base revision's `upgrade()` operations are unchanged; its
+`downgrade()` now explicitly removes PostgreSQL enum types after dropping tables. The
+alert-dismissal revision's change is descriptive text only; its revision identifier
+and upgrade operations are unchanged. Fresh and previously migrated databases were
+upgraded and checked on disposable PostgreSQL databases, with no new forward revision
+required for the verified history.

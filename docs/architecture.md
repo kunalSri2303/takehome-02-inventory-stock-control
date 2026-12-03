@@ -15,7 +15,7 @@ The system has three main components:
    - Python application using FastAPI framework and Pydantic V2 schemas
    - Modular folder structure: `auth/`, `models/`, `schemas/`, `routers/`, `services/`, `core/`, `dependencies/`
    - Exposes REST endpoints under `/api/v1/` (`auth`, `admin`, `categories`, `locations`, `items`, `stock`, `alerts`, `dashboard`, `health`) and root `/health`
-   - Authentication uses Passlib `bcrypt` password hashing, `python-jose` HS256 JWTs, and `OAuth2PasswordRequestForm`
+   - Authentication uses Passlib `bcrypt` password hashing, PyJWT HS256 JWTs, and `OAuth2PasswordRequestForm`
    - Stock ledger mutations run in `services/stock.py` with deterministic row-level locking (`SELECT ... FOR UPDATE`), `Idempotency-Key` + `request_hash` deduplication/conflict detection, and server-side role/location enforcement
    - Dashboard analytics run in `services/dashboard.py` (`/api/v1/dashboard` and `/api/v1/dashboard/recent-movements`) using SQL date/movement aggregation, derived ledger stock balances via `get_stock_matrix`, and server-side staff location scoping
    - CSV bulk operations run in `services/csv_ops.py` (`/api/v1/items/import`, `/api/v1/stock/import-receipts`, `/api/v1/stock/export`) with per-row error reporting, ledger/idempotency reuse, and staff location scoping
@@ -32,6 +32,16 @@ The system has three main components:
 - **Backend**: Runs as a Uvicorn process (`localhost:8080` in development).
 - **Database**: Runs as a PostgreSQL server (`localhost:5434` locally).
 
+For production, build the frontend as static assets and serve it from a static host
+or web server. Run the API with Uvicorn behind the selected host's TLS termination
+and point it at managed PostgreSQL. Configure `CORS_ORIGINS` with the exact frontend
+origin and `VITE_API_URL` with the API origin. Hosting is not selected or deployed;
+see [`deployment.md`](deployment.md).
+
+`APP_ENV=production` enables startup checks for a 32-byte minimum, non-repetitive JWT key, a remote
+PostgreSQL host, and exact HTTPS CORS origins. Development can generate a
+process-local key when one is not configured.
+
 ## Request path for one representative user action
 
 **Example: Recording a stock transfer**
@@ -47,3 +57,12 @@ The system has three main components:
 - `POST /api/v1/alerts/{item_id}/{location_id}/dismiss` hides the active episode. Dismissals persist while stock remains at or below reorder and reappear after a recovery followed by another decline.
 - Managers see active locations globally; staff see only assigned locations. Archived items and inactive locations are excluded.
 - Alert state is derived from `stock_movements`; dismissal rows only record whether the current low-stock episode has been acknowledged.
+
+## Operational endpoints
+
+- `/health` and `/api/v1/health` report API and database connectivity. Database driver
+  details are deliberately omitted from public error responses.
+- FastAPI's OpenAPI document is at `/api/v1/openapi.json`; interactive docs are at
+  `/docs` in the current configuration.
+- Apply schema changes with `alembic upgrade head` from `backend/` before starting
+  the API. Rollbacks must be tested against a disposable database first.

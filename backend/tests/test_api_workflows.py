@@ -169,7 +169,7 @@ def seeded_env(db_session, client):
     }
 
 
-def test_security_uses_real_bcrypt_and_jose():
+def test_security_uses_real_bcrypt_and_pyjwt():
     hashed = get_password_hash("SuperSecret123")
     assert hashed.startswith("$2")
     assert verify_password("SuperSecret123", hashed)

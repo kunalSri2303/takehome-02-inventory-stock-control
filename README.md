@@ -1,5 +1,64 @@
 # Assignment 02 — Inventory & Stock Control
 
+## Project status
+
+This repository contains a React/Vite frontend, a FastAPI backend, and a PostgreSQL
+database managed with SQLAlchemy and Alembic. It implements authentication and
+manager/staff roles, item and location management, an append-only stock ledger,
+CSV workflows, item history, analytics, and location-scoped low-stock alerts.
+
+No hosting provider or production deployment has been selected. The app is prepared
+for deployment using the provider-neutral instructions in [`docs/deployment.md`](docs/deployment.md).
+
+## Local development
+
+The backend reads `DATABASE_URL`, `APP_ENV`, `SECRET_KEY`, and related settings from
+the process environment or `backend/.env`. Local development may omit `SECRET_KEY`
+and use an ephemeral process-local key; production requires `APP_ENV=production`, a
+high-entropy key, PostgreSQL, and exact HTTPS CORS origins. Do not commit `.env`
+files. See
+[`docs/deployment.md`](docs/deployment.md#environment-variables) for the complete
+variable reference and secure secret generation.
+
+```sh
+# Backend, from the backend directory
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
+
+# Frontend, in a second terminal
+cd ../frontend
+npm ci
+npm run dev
+```
+
+The Vite development server proxies `/api` and `/health` to `http://localhost:8080`.
+The application opens at `http://localhost:5173`; API documentation is at
+`http://localhost:8080/docs`.
+
+## Verification
+
+```sh
+# Backend unit and PostgreSQL integration tests (run from backend/)
+python -m pytest -q
+
+# Frontend checks (run from frontend/)
+npm ci
+npm run lint
+npm run build
+```
+
+PostgreSQL integration tests create and truncate a database named by appending
+`_test` to the database name in `DATABASE_URL`. Use a disposable local/test database
+URL for those tests, never a production URL. The test database is retained after
+the run for inspection.
+
+For the full endpoint, migration, security, and deployment notes, see
+[`docs/deployment.md`](docs/deployment.md), [`docs/architecture.md`](docs/architecture.md),
+and [`docs/schema.md`](docs/schema.md).
+
 ## The scenario
 
 Picture a small distributor moving physical goods through a handful of locations — a main warehouse
@@ -77,10 +136,10 @@ field change — name, category, reorder level — with the old and new value an
 notes staff leave about it. Notes are part of this timeline, the same as field changes. Nothing in
 it can be edited or deleted after the fact, including by managers.
 
-10. **Low-stock alerts.** Any item whose on-hand quantity, summed across every location, falls at or
-below its configured reorder level appears in a low-stock alerts area, with a count badge visible in
-the navigation. A manager can dismiss an alert for a specific item. If that item's on-hand quantity
-later rises above the reorder level and then falls back at or below it again, the alert reappears.
+10. **Low-stock alerts.** Alerts are derived per active item and active location from the
+    stock ledger. Managers and assigned staff see alerts only for locations they may access.
+    Dismissals persist until stock rises above the reorder level; a later decline starts a new
+    alert episode. The active count appears in navigation and on the dashboard.
 
 ## Stretch ideas (optional)
 

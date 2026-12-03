@@ -15,7 +15,7 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - Configure CORS and environment variables
 
 ### Phase 2 — Auth & Core CRUD APIs (completed)
-- JWT authentication (`python-jose`), Passlib `bcrypt` hashing, `OAuth2PasswordRequestForm`
+- JWT authentication (PyJWT), Passlib `bcrypt` hashing, `OAuth2PasswordRequestForm`
 - User, staff assignment, item, location, and category CRUD endpoints
 - Role-based access control and server-side search/filter/sort/pagination
 
@@ -49,8 +49,10 @@ I planned the project in four broad phases, with Phase 1 as the foundation:
 - Navigation badge and low-stock alert table with dismissal, loading, empty, and error states
 - Tests cover threshold edges, movements, recovery, isolation, archived items, and inactive locations
 
-### Phase 8 — Not started
-- No Phase 8 functionality is included in this implementation.
+### Phase 8 — Final verification and deployment preparation
+- Completed backend/PostgreSQL regression, migration, lint, production build, and Chromium end-to-end verification; see `SUBMISSION.md` for measured results.
+- Added provider-neutral environment, startup, migration, and deployment guidance.
+- No hosting target was selected and no deployment was performed.
 
 ## What order I built in, and why
 

@@ -28,13 +28,15 @@ def health_check(db: Session = Depends(get_db)):
             "detail": None,
         }
         return JSONResponse(status_code=status.HTTP_200_OK, content=payload)
-    except Exception as exc:
+    except Exception:
         payload = {
             "status": "degraded",
             "version": settings.VERSION,
             "database": "disconnected",
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "detail": str(exc),
+            # Driver exceptions can include hostnames, usernames, and connection
+            # details, so do not include them in this public endpoint.
+            "detail": "Database connection unavailable",
         }
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Search,
   Plus,
@@ -22,6 +22,7 @@ export default function ItemsView({ currentUser }) {
   const [locations, setLocations] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const itemsRequestId = useRef(0)
 
   // Filters & sorting
   const [search, setSearch] = useState('')
@@ -68,6 +69,7 @@ export default function ItemsView({ currentUser }) {
   }, [])
 
   const loadItems = useCallback(async () => {
+    const requestId = ++itemsRequestId.current
     setLoading(true)
     setError('')
     try {
@@ -83,11 +85,11 @@ export default function ItemsView({ currentUser }) {
       if (belowReorder !== '') params.below_reorder = belowReorder
 
       const res = await api.listItems(params)
-      setItemsData(res)
+      if (requestId === itemsRequestId.current) setItemsData(res)
     } catch (err) {
-      setError(err.message)
+      if (requestId === itemsRequestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (requestId === itemsRequestId.current) setLoading(false)
     }
   }, [page, sort, search, categoryId, locationId, archivedFilter, belowReorder])
 

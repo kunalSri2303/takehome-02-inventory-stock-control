@@ -1,6 +1,6 @@
 """Scope low-stock dismissals to a location and active alert episode.
 
-Revision ID: 20231202_location_alert_dismissals
+Revision ID: 20231202_alert_dismissals
 Revises: 20231201_stock_constraints
 """
 from typing import Sequence, Union

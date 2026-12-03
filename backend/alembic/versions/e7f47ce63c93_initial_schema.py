@@ -231,3 +231,8 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_categories_id'), table_name='categories')
     op.drop_table('categories')
     # ### end Alembic commands ###
+    # PostgreSQL ENUM types created by the initial revision survive table drops.
+    # Remove them as part of a complete downgrade so a later upgrade can replay
+    # the base migration cleanly.
+    op.execute('DROP TYPE IF EXISTS movement_type_enum')
+    op.execute('DROP TYPE IF EXISTS user_role_enum')

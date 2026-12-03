@@ -47,6 +47,7 @@ def test_health_check_reports_503_when_db_fails():
         data = response.json()
         assert data["status"] == "degraded"
         assert data["database"] == "disconnected"
-        assert "DB unreachable" in data["detail"]
+        assert data["detail"] == "Database connection unavailable"
+        assert "DB unreachable" not in response.text
     finally:
         app.dependency_overrides.pop(get_db, None)

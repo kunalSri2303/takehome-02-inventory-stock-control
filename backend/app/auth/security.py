@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from jose import JWTError, jwt
+import jwt
 from passlib.context import CryptContext
 
 from app.core.config import settings
@@ -36,5 +36,5 @@ def decode_access_token(token: str) -> Optional[str]:
         )
         sub = payload.get("sub")
         return str(sub) if sub is not None else None
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None
